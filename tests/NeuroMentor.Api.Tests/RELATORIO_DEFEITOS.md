@@ -25,6 +25,48 @@
 
 ---
 
+## Como o BDD foi usado para encontrar e resolver os defeitos
+
+A resolução seguiu o ciclo **BDD outside-in (Red → Green → Refactor)**: primeiro descrevemos
+o **comportamento correto esperado** em Gherkin (linguagem de negócio), e só então deixamos o
+teste guiar a correção no código. Nenhum defeito foi "procurado no código" — cada um **emergiu**
+porque o comportamento real divergiu do comportamento especificado.
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 1. ESPECIFICAR   Escrevo o cenário do comportamento CORRETO em Gherkin    │
+│    (Defeitos.feature, tag @defeitos) — ex.: "duplicado com espaços → 409" │
+│                                                                           │
+│ 2. RED           dotnet test --filter "Category=defeitos"                 │
+│    Os 3 cenários FALHAM → expõem o defeito real (ex.: Esperado 409,       │
+│    Obtido 200). A falha é a EVIDÊNCIA objetiva do bug.                    │
+│                                                                           │
+│ 3. DIAGNOSTICAR  A mensagem de falha aponta a causa-raiz no código de     │
+│    produção (AuthController / TextExtractionService).                     │
+│                                                                           │
+│ 4. GREEN         Corrijo o código de produção (não o teste) e rodo de     │
+│    novo → os 3 cenários passam.                                           │
+│                                                                           │
+│ 5. REGRESSÃO     dotnet test (suíte inteira) → 56/56 verde, garantindo    │
+│    que a correção não quebrou nada.                                       │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+**Por que isso é BDD e não "só teste depois do bug":**
+
+| Princípio BDD | Como apareceu aqui |
+|---|---|
+| Especificação executável primeiro | O cenário Gherkin foi escrito antes da correção e define o "certo" em linguagem de negócio. |
+| Red obrigatório | Exigimos a **falha real** (3 falhas / 0 aprovados) como prova do defeito antes de tocar no código. |
+| Corrige-se o código, nunca o teste | Em todos os 3 casos a mudança foi no código de produção; o cenário permaneceu intacto. |
+| Documentação viva | Os cenários ficam versionados em `Features/Defeitos.feature` e reexecutam a cada build — viram **teste de regressão permanente**. |
+| Rastreabilidade | Cada defeito tem seu cenário; a tag `@defeitos` permite rodar só eles (`--filter "Category=defeitos"`). |
+
+> Em resumo: o BDD transformou cada bug em uma **frase de comportamento** que primeiro reprovou
+> (provando o defeito), depois aprovou (provando a correção) e agora **vigia contra regressões**.
+
+---
+
 ## DEF-01 — Cadastro duplicado de e-mail com espaços ao redor não é bloqueado
 
 - **Cenário de teste (Gherkin):**
